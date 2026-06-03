@@ -1,0 +1,71 @@
+{{define "setup"}}{{template "head" .}}{{template "nav" .}}
+<main>
+  {{template "flash" .}}
+  <h2>Setup</h2>
+
+  {{if .Installed}}
+    <fieldset>
+      <legend>Status</legend>
+      <p>OpenVPN is <span class="badge on">installed</span> and managed at <code>/etc/openvpn/server</code>.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend style="color:#fca5a5">Danger zone — uninstall OpenVPN</legend>
+      <p class="hint">This stops and disables the service, removes <code>/etc/openvpn/server</code> (all certificates and keys), firewall/NAT rules, and the openvpn package. <b>This is irreversible and disconnects every client.</b></p>
+      <form method="post" action="/setup/uninstall" onsubmit="return confirm('Really uninstall OpenVPN and delete all certificates? This cannot be undone.');">
+        <div class="row">
+          <div>
+            <label for="confirm">Type <code>REMOVE</code> to confirm</label>
+            <input id="confirm" name="confirm" type="text" placeholder="REMOVE" autocomplete="off">
+          </div>
+          <button class="btn btn-danger" type="submit">Uninstall OpenVPN</button>
+        </div>
+      </form>
+    </fieldset>
+  {{else}}
+    <fieldset>
+      <legend>OpenVPN is not installed</legend>
+      <p class="hint">This panel drives the bundled <code>openvpn-install.sh</code>. The automated form works for a typical single-IPv4 host. For hosts behind NAT or with multiple IPs, run the script manually on the server.</p>
+      <pre class="mono" style="background:#0f172a;padding:1rem;border-radius:8px">sudo bash /usr/local/share/openvpnmgr/openvpn-install.sh</pre>
+      <p class="hint">After installation, reload this page.</p>
+    </fieldset>
+  {{end}}
+
+  <fieldset>
+    <legend>DNS server</legend>
+    {{if .DNS.Installed}}
+      <p>Detected: <b>{{.DNS.Kind}}</b> {{if .DNS.Running}}<span class="badge on">running</span>{{else}}<span class="badge off">stopped</span>{{end}}<br>
+      <span class="hint">{{.DNS.Version}}</span></p>
+      <p>DNS overrides (RPZ): {{if .DNSOverride}}<span class="badge on">enabled</span>{{else}}<span class="badge off">disabled</span>{{end}}</p>
+      {{if .DNSOverride}}
+        <a class="btn btn-primary" href="/dnsroutes">Manage DNS routes →</a>
+        <form class="inline" method="post" action="/setup/dns/disable" onsubmit="return confirm('Disable DNS overrides? This removes the RPZ wiring from BIND.');">
+          <button class="btn" type="submit">Disable overrides</button>
+        </form>
+      {{else}}
+        <form class="inline" method="post" action="/setup/dns/enable">
+          <button class="btn btn-primary" type="submit">Enable DNS overrides</button>
+        </form>
+        <span class="hint">Wires an RPZ policy into BIND (backed up &amp; validated; auto-rollback on error).</span>
+      {{end}}
+      <hr style="border-color:#334155;margin:1rem 0">
+      <details>
+        <summary style="cursor:pointer;color:#fca5a5">Danger zone — uninstall DNS server</summary>
+        <p class="hint">Purges BIND. The VPN's pushed DNS (10.8.0.1) will stop working.</p>
+        <form method="post" action="/setup/dns/uninstall" onsubmit="return confirm('Really uninstall BIND?');">
+          <div class="row">
+            <input name="confirm" type="text" placeholder="REMOVE" autocomplete="off">
+            <button class="btn btn-danger" type="submit">Uninstall BIND</button>
+          </div>
+        </form>
+      </details>
+    {{else}}
+      <p>No DNS server detected.</p>
+      <form method="post" action="/setup/dns/install" onsubmit="return confirm('Install BIND now?');">
+        <button class="btn btn-primary" type="submit">Install BIND</button>
+      </form>
+      <span class="hint">Installs bind9 (recursive resolver). Configure forwarders/access afterwards.</span>
+    {{end}}
+  </fieldset>
+</main>
+{{template "foot" .}}{{end}}

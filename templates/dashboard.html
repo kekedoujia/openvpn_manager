@@ -1,0 +1,31 @@
+{{define "dashboard"}}{{template "head" .}}{{template "nav" .}}
+<main>
+  {{template "flash" .}}
+  <h2>Dashboard</h2>
+  <div class="cards">
+    <div class="card"><div class="n">{{if .Active}}<span style="color:#6ee7b7">●</span>{{else}}<span style="color:#fca5a5">●</span>{{end}}</div><div class="l">Service {{if .Active}}running{{else}}stopped{{end}}</div></div>
+    <div class="card"><div class="n">{{.NumOn}}</div><div class="l">Online now</div></div>
+    <div class="card"><div class="n">{{.Total}}</div><div class="l">Active clients</div></div>
+    <div class="card"><div class="n">{{.Revoked}}</div><div class="l">Revoked</div></div>
+  </div>
+
+  <h2>Online clients</h2>
+  <table>
+    <thead><tr><th>Client</th><th>VPN IP</th><th>Real address</th><th>Received</th><th>Sent</th><th>Connected since</th></tr></thead>
+    <tbody>
+      {{range .Online}}
+      <tr>
+        <td><b>{{.Name}}</b></td>
+        <td><code>{{.VirtualIP}}</code></td>
+        <td class="mono">{{.RealAddr}}</td>
+        <td>{{bytes .BytesRecv}}</td>
+        <td>{{bytes .BytesSent}}</td>
+        <td>{{.Since}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" style="color:#64748b">No clients connected.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</main>
+{{template "foot" .}}{{end}}

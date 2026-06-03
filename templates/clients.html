@@ -1,0 +1,189 @@
+{{define "clients"}}{{template "head" .}}{{template "nav" .}}
+<main style="max-width:1240px">
+  {{template "flash" .}}
+  <h2>Clients</h2>
+
+  <fieldset>
+    <legend>Add client</legend>
+    <form method="post" action="/clients/create">
+      <div class="row">
+        <div>
+          <label for="name">Client name</label>
+          <input id="name" name="name" type="text" placeholder="laptop-alice" required>
+        </div>
+        <div>
+          <label for="static_ip">Fixed IP (optional)</label>
+          <input id="static_ip" name="static_ip" type="text" placeholder="10.8.0.50">
+        </div>
+        <button class="btn btn-primary" type="submit">Create</button>
+      </div>
+      <div class="hint">Letters, digits, underscore, hyphen. A fixed IP is assigned via client-config-dir and applies on the client's next connection.</div>
+    </form>
+  </fieldset>
+
+  <div class="toolbar">
+    <button class="btn" type="button" onclick="document.getElementById('revoked-modal').classList.add('open')">
+      Revoked ({{len .Revoked}})
+    </button>
+  </div>
+
+  <table class="clients">
+    <thead><tr>
+      <th>Client</th><th>Status</th><th>Fixed IP</th>
+      <th style="text-align:center">Full&nbsp;tunnel</th><th>VPN IP</th><th>Expiry</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+      {{range .Clients}}
+      <tr>
+        <td><b>{{.Name}}</b></td>
+        <td>
+          {{if .Expired}}<span class="badge exp">expired</span>
+          {{else if .Online}}<span class="badge on">online</span>
+          {{else}}<span class="badge off">offline</span>{{end}}
+        </td>
+        <td>
+          <form class="ipform" method="post" action="/clients/staticip">
+            <input type="hidden" name="name" value="{{.Name}}">
+            <input type="text" name="ip" value="{{.StaticIP}}" placeholder="auto">
+            <button class="btn" type="submit" title="Set / clear fixed IP">Set</button>
+          </form>
+        </td>
+        <td style="text-align:center">
+          <form class="inline" method="post" action="/clients/fulltunnel">
+            <input type="hidden" name="name" value="{{.Name}}">
+            <input class="ck" type="checkbox" name="on" onchange="this.form.submit()" {{if .FullTunnel}}checked{{end}}
+                   title="Route all of this client's traffic through the VPN">
+          </form>
+        </td>
+        <td>{{if .VirtualIP}}<code>{{.VirtualIP}}</code>{{else}}<span style="color:#64748b">—</span>{{end}}</td>
+        <td style="color:#94a3b8">{{.Expiry.Format "2006-01-02"}}</td>
+        <td>
+          <div class="acts">
+            <button class="btn" type="button" onclick="document.getElementById('ir-{{.Name}}').classList.add('open')" title="Networks routed behind this client (iroute)">Subnets ({{len .IRoutes}})</button>
+            <button class="btn" type="button" onclick="openDownload('{{.Name}}')">Download</button>
+            <form method="post" action="/clients/revoke" onsubmit="return confirm('Revoke {{.Name}}? This permanently disables the certificate.');">
+              <input type="hidden" name="name" value="{{.Name}}">
+              <button class="btn btn-danger" type="submit">Revoke</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" style="color:#64748b">No active clients yet.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+
+  <!-- Per-client routed subnets (iroute) popups -->
+  {{range .Clients}}
+  <div id="ir-{{.Name}}" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal" style="max-width:680px">
+      <div class="modal-head">
+        <b>Routed subnets — {{.Name}}</b>
+        <button class="modal-x" type="button" title="Close" onclick="this.closest('.modal-overlay').classList.remove('open')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint" style="margin-top:0">Networks reachable behind this client (written as <code>iroute</code>). Applies on the client's next reconnect. Tick <b>Push all</b> to also let every client reach a subnet (adds <code>push&nbsp;"route"</code>; needs a service restart).</p>
+        <form method="post" action="/clients/iroutes" onsubmit="return irSerialize(this)">
+          <input type="hidden" name="name" value="{{.Name}}">
+          <input type="hidden" name="entries">
+          <table class="ir">
+            <thead><tr><th>Network</th><th>Netmask</th><th style="text-align:center">Push all</th><th class="del"></th></tr></thead>
+            <tbody>
+              {{range .IRoutes}}{{$p := nm .Subnet}}
+              <tr>
+                <td><input class="ir-net" type="text" value="{{index $p 0}}" placeholder="192.168.4.0"></td>
+                <td><input class="ir-mask" type="text" value="{{index $p 1}}" placeholder="255.255.255.0"></td>
+                <td style="text-align:center"><input class="ir-push ck" type="checkbox" {{if .Pushed}}checked{{end}} title="Push this route to all clients"></td>
+                <td class="del"><button class="btn btn-danger btn-icon" type="button" title="Remove" onclick="this.closest('tr').remove()">&times;</button></td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+          <button class="btn" type="button" onclick="irAddRow(this)">+ Add subnet</button>
+          <button class="btn btn-primary" type="submit" style="margin-left:.4rem">Save subnets</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {{end}}
+
+  <!-- Download choice popup -->
+  <div id="dl-modal" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-head">
+        <b>Download .ovpn — <span id="dl-name"></span></b>
+        <button class="modal-x" type="button" title="Close" onclick="document.getElementById('dl-modal').classList.remove('open')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint" style="margin-top:0">Choose how this profile routes traffic:</p>
+        <a id="dl-split" class="btn btn-primary" href="#" style="display:block;text-align:center;margin-bottom:.6rem">Split tunnel — only VPN routes via VPN (default)</a>
+        <a id="dl-full" class="btn" href="#" style="display:block;text-align:center">Full tunnel — all traffic via the VPN</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revoked clients popup -->
+  <div id="revoked-modal" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-head">
+        <b>Revoked clients ({{len .Revoked}})</b>
+        <button class="modal-x" type="button" title="Close" onclick="document.getElementById('revoked-modal').classList.remove('open')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <table>
+          <thead><tr><th>Client</th><th>Fixed IP</th><th>Expiry</th></tr></thead>
+          <tbody>
+            {{range .Revoked}}
+            <tr>
+              <td>{{.Name}}</td>
+              <td>{{if .StaticIP}}<code>{{.StaticIP}}</code>{{else}}<span style="color:#64748b">—</span>{{end}}</td>
+              <td style="color:#94a3b8">{{.Expiry.Format "2006-01-02"}}</td>
+            </tr>
+            {{else}}
+            <tr><td colspan="3" style="color:#64748b">No revoked clients.</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  function irAddRow(btn){
+    var tbody = btn.closest('form').querySelector('tbody');
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input class="ir-net" type="text" placeholder="192.168.4.0"></td>' +
+      '<td><input class="ir-mask" type="text" placeholder="255.255.255.0"></td>' +
+      '<td style="text-align:center"><input class="ir-push ck" type="checkbox" title="Push this route to all clients"></td>' +
+      '<td class="del"><button class="btn btn-danger btn-icon" type="button" title="Remove" onclick="this.closest(\'tr\').remove()">&times;</button></td>';
+    tbody.appendChild(tr);
+    tr.querySelector('input').focus();
+  }
+  function irSerialize(form){
+    var lines = [];
+    form.querySelectorAll('tbody tr').forEach(function(tr){
+      var net = tr.querySelector('.ir-net').value.trim();
+      var mask = tr.querySelector('.ir-mask').value.trim();
+      var push = tr.querySelector('.ir-push').checked ? '1' : '0';
+      if(net === '' && mask === '') return;
+      lines.push(net + ' ' + mask + ' ' + push);
+    });
+    form.querySelector('input[name=entries]').value = lines.join('\n');
+    return true;
+  }
+  function openDownload(name){
+    document.getElementById('dl-name').textContent = name;
+    var q = '/clients/download?name=' + encodeURIComponent(name);
+    document.getElementById('dl-split').href = q;
+    document.getElementById('dl-full').href = q + '&full=1';
+    document.getElementById('dl-modal').classList.add('open');
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape'){
+      document.querySelectorAll('.modal-overlay.open').forEach(function(m){ m.classList.remove('open'); });
+    }
+  });
+</script>
+{{template "foot" .}}{{end}}

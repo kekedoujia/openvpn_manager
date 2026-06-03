@@ -1,0 +1,81 @@
+{{define "iroutes"}}{{template "head" .}}{{template "nav" .}}
+<main style="max-width:1100px">
+  {{template "flash" .}}
+  <h2>Client iroutes</h2>
+  <p class="hint" style="margin-top:-.6rem">Each row is one <code>iroute</code> — a network reached behind a client. Edit a row and press its <b>Save</b>, or remove it with <b>✕</b>. Tick <b>Push all</b> to also route it from every client (<code>push&nbsp;"route"</code>). Same data as the Clients page “Subnets” and DNS routes' “via client”. iroutes apply on reconnect; pushed-route changes need a service restart.</p>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" type="button" onclick="document.getElementById('add-modal').classList.add('open')">+ Add iroute</button>
+  </div>
+
+  <table class="ir">
+    <thead><tr><th>Client</th><th>Network</th><th>Netmask</th><th>Note</th><th style="text-align:center">Push all</th><th class="acthead"></th></tr></thead>
+    <tbody>
+      {{range $i, $r := .Rows}}{{$p := nm $r.Subnet}}
+      <tr>
+        <td>
+          <select name="client" form="f{{$i}}">
+            {{$cl := $r.Client}}
+            {{range $.Clients}}<option value="{{.}}" {{if eq . $cl}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </td>
+        <td><input name="net" form="f{{$i}}" type="text" value="{{index $p 0}}" placeholder="192.168.4.0"></td>
+        <td><input name="mask" form="f{{$i}}" type="text" value="{{index $p 1}}" placeholder="255.255.255.0"></td>
+        <td><input name="note" form="f{{$i}}" type="text" value="{{$r.Note}}" placeholder="what is this?"></td>
+        <td style="text-align:center"><input class="ck" name="push" form="f{{$i}}" type="checkbox" {{if $r.Pushed}}checked{{end}} title="Push this route to all clients"></td>
+        <td class="rowacts">
+          <button class="btn btn-primary" type="submit" form="f{{$i}}">Save</button>
+          <button class="btn btn-danger btn-icon" type="submit" form="d{{$i}}" title="Delete">&times;</button>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" style="color:#64748b">No iroutes yet. Use “+ Add iroute”.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+
+  {{/* per-row hidden forms (save carries orig identity; delete carries original client+subnet) */}}
+  {{range $i, $r := .Rows}}
+    <form id="f{{$i}}" action="/iroutes/save" method="post">
+      <input type="hidden" name="orig_client" value="{{$r.Client}}">
+      <input type="hidden" name="orig_subnet" value="{{$r.Subnet}}">
+    </form>
+    <form id="d{{$i}}" action="/iroutes/delete" method="post" onsubmit="return confirm('Delete iroute {{$r.Subnet}} from {{$r.Client}}?');">
+      <input type="hidden" name="client" value="{{$r.Client}}">
+      <input type="hidden" name="subnet" value="{{$r.Subnet}}">
+    </form>
+  {{end}}
+
+  <!-- Add iroute popup -->
+  <div id="add-modal" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-head">
+        <b>Add iroute</b>
+        <button class="modal-x" type="button" title="Close" onclick="document.getElementById('add-modal').classList.remove('open')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form method="post" action="/iroutes/save">
+          <div style="margin-bottom:.7rem">
+            <label for="a-client">Client</label>
+            <select id="a-client" name="client" style="width:100%">
+              {{range .Clients}}<option value="{{.}}">{{.}}</option>{{end}}
+            </select>
+          </div>
+          <div class="row" style="margin-bottom:.7rem">
+            <div style="flex:1"><label for="a-net">Network</label><input id="a-net" name="net" type="text" placeholder="192.168.4.0" style="width:100%" required></div>
+            <div style="flex:1"><label for="a-mask">Netmask</label><input id="a-mask" name="mask" type="text" placeholder="255.255.255.0" style="width:100%"></div>
+          </div>
+          <div style="margin-bottom:.2rem">
+            <label for="a-note">Note</label>
+            <input id="a-note" name="note" type="text" placeholder="e.g. ScienceDirect 期刊访问" style="width:100%">
+          </div>
+          <label style="display:flex;gap:.5rem;align-items:center;margin:.8rem 0;color:#cbd5e1">
+            <input class="ck" name="push" type="checkbox"> Push to all clients <span class="hint" style="margin:0">(needs a service restart)</span>
+          </label>
+          <button class="btn btn-primary" type="submit">Add iroute</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+{{template "foot" .}}{{end}}

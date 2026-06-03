@@ -1,0 +1,33 @@
+{{define "routes"}}{{template "head" .}}{{template "nav" .}}
+<main>
+  {{template "flash" .}}
+  <h2>Routes &amp; network</h2>
+  <p class="hint" style="margin-top:-.6rem">Changes are written to <code>server.conf</code> (a timestamped backup is kept). They take effect only after a service restart, which briefly disconnects all clients.</p>
+
+  <form method="post" action="/routes/save">
+    <fieldset>
+      <legend>Pushed routes (added on every client)</legend>
+      <textarea name="push_routes" placeholder="172.65.230.90 255.255.255.255&#10;192.168.50.0 255.255.255.0">{{.PushRoutes}}</textarea>
+      <div class="hint">One per line: <code>network netmask</code>. Becomes <code>push "route ..."</code>.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Server-side routes</legend>
+      <textarea name="server_routes" placeholder="10.8.50.0 255.255.255.0">{{.ServerRoutes}}</textarea>
+      <div class="hint">One per line: <code>network netmask</code>. Becomes <code>route ...</code> on the server (used with per-client iroute for site-to-site).</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Pushed DNS servers</legend>
+      <textarea name="dns" placeholder="10.8.0.1">{{.DNS}}</textarea>
+      <div class="hint">One IP per line. Becomes <code>push "dhcp-option DNS ..."</code>.</div>
+    </fieldset>
+
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+  <form class="inline" method="post" action="/service/restart" onsubmit="return confirm('Restart OpenVPN now? This briefly disconnects all online clients.');" style="margin-top:.6rem">
+    <input type="hidden" name="back" value="/routes">
+    <button class="btn btn-warn" type="submit">Restart service to apply</button>
+  </form>
+</main>
+{{template "foot" .}}{{end}}

@@ -1,0 +1,67 @@
+{{define "dnsroutes"}}{{template "head" .}}{{template "nav" .}}
+<main style="max-width:1100px">
+  {{template "flash" .}}
+  <h2>Static DNS routes</h2>
+  <p class="hint" style="margin-top:-.6rem">Override a domain to a fixed IP for the whole VPN (BIND RPZ). Optionally pick which client that IP is reached through (adds an <code>iroute</code> + pushes the route to all clients). Domain overrides apply immediately; routing changes need a service restart.</p>
+
+  {{if not .Enabled}}
+    <div class="msg error">DNS overrides are not enabled. Go to <a href="/setup">Setup</a> → enable DNS overrides first.</div>
+  {{else}}
+  <form method="post" action="/dnsroutes/save" onsubmit="return dnsSerialize(this)">
+    <input type="hidden" name="entries">
+    <table class="ir">
+      <thead><tr><th>Domain</th><th>IP address</th><th>Via client (optional)</th><th class="del"></th></tr></thead>
+      <tbody>
+        {{range .Routes}}
+        <tr>
+          <td><input class="d-dom" type="text" value="{{.Domain}}" placeholder="example.com"></td>
+          <td><input class="d-ip" type="text" value="{{.IP}}" placeholder="10.8.0.50"></td>
+          <td>
+            <select class="d-via">
+              <option value="">— none —</option>
+              {{$via := .ViaClient}}
+              {{range $.Clients}}<option value="{{.}}" {{if eq . $via}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </td>
+          <td class="del"><button class="btn btn-danger btn-icon" type="button" title="Remove" onclick="this.closest('tr').remove()">&times;</button></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <button class="btn" type="button" onclick="dnsAddRow(this)">+ Add override</button>
+    <button class="btn btn-primary" type="submit" style="margin-left:.4rem">Save</button>
+  </form>
+
+  <template id="dns-via-options">
+    <option value="">— none —</option>
+    {{range .Clients}}<option value="{{.}}">{{.}}</option>{{end}}
+  </template>
+  {{end}}
+</main>
+<script>
+  function dnsAddRow(btn){
+    var tbody = btn.closest('form').querySelector('tbody');
+    var opts = document.getElementById('dns-via-options').innerHTML;
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input class="d-dom" type="text" placeholder="example.com"></td>' +
+      '<td><input class="d-ip" type="text" placeholder="10.8.0.50"></td>' +
+      '<td><select class="d-via">' + opts + '</select></td>' +
+      '<td class="del"><button class="btn btn-danger btn-icon" type="button" title="Remove" onclick="this.closest(\'tr\').remove()">&times;</button></td>';
+    tbody.appendChild(tr);
+    tr.querySelector('input').focus();
+  }
+  function dnsSerialize(form){
+    var lines = [];
+    form.querySelectorAll('tbody tr').forEach(function(tr){
+      var dom = tr.querySelector('.d-dom').value.trim();
+      var ip = tr.querySelector('.d-ip').value.trim();
+      var via = tr.querySelector('.d-via').value.trim();
+      if(dom === '' && ip === '') return;
+      lines.push(dom + ' ' + ip + (via ? ' ' + via : ''));
+    });
+    form.querySelector('input[name=entries]').value = lines.join('\n');
+    return true;
+  }
+</script>
+{{template "foot" .}}{{end}}

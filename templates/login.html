@@ -1,0 +1,11 @@
+{{define "login"}}{{template "head" .}}
+<main style="max-width:340px;margin-top:12vh">
+  <form class="card" method="post" action="/login" style="padding:2rem">
+    <h2 style="text-align:center">🔒 OpenVPN Manager</h2>
+    {{if .Error}}<div class="msg error" style="text-align:center">{{.Error}}</div>{{end}}
+    <label for="p">Admin password</label>
+    <input id="p" name="password" type="password" autofocus required style="width:100%">
+    <button class="btn btn-primary" type="submit" style="width:100%;margin-top:1rem">Sign in</button>
+  </form>
+</main>
+{{template "foot" .}}{{end}}

@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenVPN Manager - web UI for managing OpenVPN (clients, status, routes)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Runs as root: needs easy-rsa/PKI access and systemctl control of openvpn-server@server.
+EnvironmentFile=/etc/openvpnmgr/openvpnmgr.env
+ExecStart=/usr/local/bin/openvpnmgr
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
